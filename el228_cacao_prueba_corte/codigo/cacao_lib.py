@@ -24,15 +24,19 @@ from skimage.feature import graycomatrix, graycoprops
 # Se reconocen por palabras clave para tolerar nombres en ingles o portugues.
 # --------------------------------------------------------------------------
 LADO_NORM = 256   # tamano al que se lleva cada grano antes de medirlo
-VERSION = "1.0"   # cambia si se modifican las caracteristicas (invalida la cache)
+VERSION = "1.1"   # cambia si se modifican las caracteristicas (invalida la cache)
 
 GRUPOS_ORDEN = [
+    "Entero (sano)",
     "Bien fermentado",
     "Parcialmente fermentado",
     "No fermentado (violeta)",
     "Pizarroso",
     "Blanco",
+    "No fermentado",
     "Defectuoso",
+    # Calibre (dataset E-Cocoa)
+    "Grande", "Mediano", "Pequeño", "Rechazado",
 ]
 
 
@@ -40,6 +44,22 @@ def interpretar_clase(nombre):
     """Devuelve (nombre_es, grupo, estructura) a partir del nombre de la carpeta."""
     n = nombre.lower().replace("_", " ").replace("-", " ")
     n = re.sub(r"^\d+\s*", "", n)
+
+    # Dataset "Cocoa Beans" (Kaggle): granos enteros, vista exterior
+    if re.search(r"unferment|no ferment|sin ferment", n):
+        return "No fermentado", "No fermentado", None
+    if re.search(r"^ferment|fermented cocoa", n):
+        return "Fermentado", "Bien fermentado", None
+    if re.search(r"whole|entero", n):
+        return "Entero", "Entero (sano)", None
+    if re.search(r"fraction|fracci", n):
+        return "Fraccion", "Defectuoso", None
+    if re.search(r"broken|partido", n):
+        return "Partido", "Defectuoso", None
+    # Dataset E-Cocoa: calibre por tamano
+    for clave, es in (("large", "Grande"), ("medium", "Mediano"), ("small", "Pequeño"), ("reject", "Rechazado")):
+        if re.search(clave, n):
+            return es, es, None
 
     # Defectos (no dependen de la estructura interna)
     if re.search(r"mold|mofad|mofo|mouldy|moho", n):
@@ -166,12 +186,20 @@ def _excentricidad(mascara):
     return float(np.sqrt(max(0.0, 1 - l2 / l1))) if l1 > 0 else 0.0
 
 
-def caracteristicas(img, mascara):
+def caracteristicas(img, mascara, con_tamano=False):
     """Calcula el vector de caracteristicas de un grano (dict ordenado).
-    No incluye tamano absoluto (area en pixeles) para que el modelo funcione
-    a otra distancia de camara (la webcam)."""
+    Por defecto no incluye tamano absoluto (area en pixeles) para que el modelo
+    funcione a otra distancia de camara (la webcam). Con con_tamano=True se
+    agregan medidas en pixeles: solo sirven si todas las imagenes se tomaron a
+    la misma distancia (p. ej. para clasificar por calibre)."""
     ys, xs = np.nonzero(mascara)
     y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+    tam = {}
+    if con_tamano:
+        c0, _ = cv2.findContours(mascara, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+        (_, _), (w0, h0), _ = cv2.minAreaRect(max(c0, key=cv2.contourArea))
+        tam = {"tam_area_px": float(len(xs)), "tam_largo_px": float(max(w0, h0)),
+               "tam_ancho_px": float(min(w0, h0))}
     m = mascara[y0:y1, x0:x1]
     rec = img[y0:y1, x0:x1]
     # Normalizacion de escala: el grano siempre se analiza con el mismo tamano,
@@ -249,6 +277,7 @@ def caracteristicas(img, mascara):
     for prop in ("contrast", "homogeneity", "energy", "correlation"):
         f[f"glcm_{prop}"] = float(graycoprops(glcm, prop).mean())
 
+    f.update(tam)
     return {k: float(v) for k, v in f.items()}
 
 

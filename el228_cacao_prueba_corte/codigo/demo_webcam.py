@@ -2,6 +2,8 @@
 demo_webcam.py - Evaluacion de un lote de granos de cacao cortados con la camara web
 
 Usa el modelo entrenado por entrenar_cacao.py (resultados/modelo_cacao.joblib).
+Sirve para el dataset Cocoa Beans (granos enteros, vista exterior) y para el de
+prueba de corte (Mendeley). Con Cocoa Beans se ponen granos enteros, sin cortar.
 
   python demo_webcam.py                          # camara 0
   python demo_webcam.py --camara 1
@@ -10,7 +12,8 @@ Usa el modelo entrenado por entrenar_cacao.py (resultados/modelo_cacao.joblib).
 Recomendaciones de captura:
   - Fondo liso y de color distinto al cacao (cartulina blanca o azul), sin sombras fuertes.
   - Luz difusa y constante (el dataset se tomo con LEDs en una caja cerrada).
-  - Granos cortados longitudinalmente, con la cara del corte hacia la camara y separados entre si.
+  - Granos separados entre si. Con el modelo Cocoa Beans: granos enteros (sin cortar).
+    Con el modelo de prueba de corte: la cara del corte hacia la camara.
 
 Teclas: [q] salir  [m] ver binaria  [s] guardar captura  [espacio] congelar/continuar
 """
@@ -32,6 +35,8 @@ GRIS = (170, 170, 170)
 FUENTE = cv2.FONT_HERSHEY_SIMPLEX
 
 ABREV = {
+    "Entero (sano)": "Entero",
+    "No fermentado": "No ferm.",
     "Bien fermentado": "Fermentado",
     "Parcialmente fermentado": "Parcial",
     "No fermentado (violeta)": "Violeta",
@@ -53,9 +58,12 @@ def texto(img, t, org, color=CLARO, esc=0.5):
     cv2.putText(img, t, org, FUENTE, esc, color, 1, cv2.LINE_AA)
 
 
-def panel(img, lineas, x=10, y=10):
+def panel(img, lineas, x=None, y=10):
+    """Panel semitransparente; por defecto en la esquina superior derecha."""
     h = 22 * len(lineas) + 14
     w = max(cv2.getTextSize(sin_tildes(l), FUENTE, 0.55, 1)[0][0] for l, _ in lineas) + 24
+    if x is None:
+        x = img.shape[1] - w - 10
     img[y:y + h, x:x + w] = (img[y:y + h, x:x + w] * 0.3).astype(np.uint8)
     for k, (l, c) in enumerate(lineas):
         cv2.putText(img, sin_tildes(l), (x + 12, y + 24 + 22 * k), FUENTE, 0.55, c, 1, cv2.LINE_AA)
@@ -65,7 +73,8 @@ def analizar(img, paquete, args):
     granos, bw = cl.segmentar_varios(img, args.area_min, args.umbral)
     res = []
     if granos:
-        X = np.array([[cl.caracteristicas(img, m)[c] for c in paquete["caracteristicas"]]
+        con_tam = paquete.get("con_tamano", False)
+        X = np.array([[cl.caracteristicas(img, m, con_tam)[c] for c in paquete["caracteristicas"]]
                       for m, _ in granos])
         grupos = paquete["modelo_grupo"].predict(X)
         clases = paquete["modelo_clase"].predict(X)
@@ -78,9 +87,12 @@ def evaluar_lote(res, args):
     n = len(res)
     cnt = Counter(r["grupo"] for r in res)
     pct = {g: 100 * cnt[g] / n for g in cnt} if n else {}
+    # Funciona con ambos datasets: Cocoa Beans (Kaggle) y prueba de corte (Mendeley)
+    aceptables = pct.get("Bien fermentado", 0) + pct.get("Entero (sano)", 0)
+    no_ferm = pct.get("No fermentado", 0) + pct.get("No fermentado (violeta)", 0)
     reglas = [
-        ("Bien fermentados", pct.get("Bien fermentado", 0), ">=", args.min_fermentado),
-        ("Violetas", pct.get("No fermentado (violeta)", 0), "<=", args.max_violeta),
+        ("Sanos/fermentados", aceptables, ">=", args.min_fermentado),
+        ("No fermentados", no_ferm, "<=", args.max_violeta),
         ("Pizarrosos", pct.get("Pizarroso", 0), "<=", args.max_pizarroso),
         ("Defectuosos", pct.get("Defectuoso", 0), "<=", args.max_defecto),
     ]
@@ -101,7 +113,7 @@ def dibujar(img, res, args):
     cnt, pct, reglas, ok = evaluar_lote(res, args)
     lineas = [(f"Granos: {len(res)}", CLARO)]
     for g in cl.GRUPOS_ORDEN:
-        if cnt.get(g):
+        if cnt.get(g) and g in ABREV:
             lineas.append((f"  {ABREV[g]:<11} {cnt[g]:>3}  ({pct[g]:.0f} %)", CLARO))
     lineas.append(("", CLARO))
     for nom, v, op, u in reglas:
@@ -127,7 +139,7 @@ def main():
     ap.add_argument("--detalle", action="store_true", help="mostrar las 14 clases en vez de los grupos")
     # Criterios de aceptacion del lote (valores de ejemplo: ajustalos a la norma que uses)
     ap.add_argument("--min-fermentado", type=float, default=70)
-    ap.add_argument("--max-violeta", type=float, default=15)
+    ap.add_argument("--max-violeta", type=float, default=15, help="maximo %% de no fermentados")
     ap.add_argument("--max-pizarroso", type=float, default=5)
     ap.add_argument("--max-defecto", type=float, default=5)
     ap.add_argument("--min-granos", type=int, default=10)

@@ -104,7 +104,7 @@ def listar_imagenes(raiz, subset=None):
 # --------------------------------------------------------------------------
 # 2. Extraccion de caracteristicas (en paralelo)
 # --------------------------------------------------------------------------
-def procesar_imagen(ruta, max_lado):
+def procesar_imagen(ruta, max_lado, con_tamano=False):
     img = cv2.imread(ruta)
     if img is None:
         return None
@@ -112,29 +112,29 @@ def procesar_imagen(ruta, max_lado):
     mascara = cl.segmentar_un_grano(img)
     if mascara is None:
         return None
-    f = cl.caracteristicas(img, mascara)
+    f = cl.caracteristicas(img, mascara, con_tamano)
     f["seg_fraccion"] = float((mascara > 0).mean())   # control de calidad
     return f
 
 
-def extraer_todo(df, max_lado, cache, n_jobs):
+def extraer_todo(df, max_lado, cache, n_jobs, con_tamano=False):
     if os.path.exists(cache):
         previo = pd.read_csv(cache)
         if (set(previo["ruta"]) == set(df["ruta"]) and "version" in previo
-                and str(previo["version"].iloc[0]) == cl.VERSION):
+                and str(previo["version"].iloc[0]) == cl.VERSION + ("+tam" if con_tamano else "")):
             print("Usando caracteristicas en cache:", cache)
             return previo
     from joblib import Parallel, delayed
     t0 = time.time()
     print(f"Extrayendo caracteristicas de {len(df)} imagenes...")
     res = Parallel(n_jobs=n_jobs, verbose=5)(
-        delayed(procesar_imagen)(r, max_lado) for r in df["ruta"])
+        delayed(procesar_imagen)(r, max_lado, con_tamano) for r in df["ruta"])
     ok = [i for i, r in enumerate(res) if r is not None]
     if len(ok) < len(df):
         print(f"  Aviso: {len(df) - len(ok)} imagenes no se pudieron segmentar")
     feats = pd.DataFrame([res[i] for i in ok])
     out = pd.concat([df.iloc[ok].reset_index(drop=True), feats], axis=1)
-    out["version"] = cl.VERSION
+    out["version"] = cl.VERSION + ("+tam" if con_tamano else "")
     out.to_csv(cache, index=False)
     print(f"  listo en {time.time() - t0:.0f} s")
     return out
@@ -326,13 +326,16 @@ def main():
     ap.add_argument("--salida", default="resultados")
     ap.add_argument("--max-lado", type=int, default=640, help="lado mayor tras el submuestreo")
     ap.add_argument("--jobs", type=int, default=-1)
+    ap.add_argument("--nombre", default="Clasificacion de granos de cacao", help="titulo del informe")
+    ap.add_argument("--con-tamano", action="store_true",
+                    help="agrega area/largo/ancho en pixeles (solo si todas las fotos tienen la misma escala)")
     args = ap.parse_args()
 
     os.makedirs(args.salida, exist_ok=True)
     S = lambda n: os.path.join(args.salida, n)
 
     df = listar_imagenes(preparar_carpeta(args.datos), args.subset)
-    df = extraer_todo(df, args.max_lado, S("caracteristicas.csv"), args.jobs)
+    df = extraer_todo(df, args.max_lado, S("caracteristicas.csv"), args.jobs, args.con_tamano)
     meta = ["ruta", "clase_original", "clase", "grupo", "estructura", "seg_fraccion", "version"]
     cols = [c for c in df.columns if c not in meta]
     X = df[cols].values
@@ -344,23 +347,28 @@ def main():
     fig_dispersion(df, S("fig2_color_Lab.png"))
 
     informe = {}
-    # --- A. 14 clases
-    print("\nA) 14 clases originales")
-    tA, (svmA, ypA), (yvA, ivA) = experimento(X, df["clase"].values, "14 clases", cols)
+    # --- A. Clases originales
+    ncl = df["clase"].nunique()
+    print(f"\nA) {ncl} clases originales")
+    tA, (svmA, ypA), (yvA, ivA) = experimento(X, df["clase"].values, f"{ncl} clases", cols)
     grupo_de = df.groupby("clase")["grupo"].first().to_dict()
     orden_cl = sorted(grupo_de, key=lambda c: (
         cl.GRUPOS_ORDEN.index(grupo_de[c]) if grupo_de[c] in cl.GRUPOS_ORDEN else 99, c))
-    fig_confusion(yvA, ypA, orden_cl, S("fig3_confusion_14clases.png"),
-                  f"SVM RBF - 14 clases (exactitud {tA.iloc[0]['test_acc'] * 100:.1f} %)")
+    fig_confusion(yvA, ypA, orden_cl, S("fig3_confusion_clases.png"),
+                  f"SVM RBF - {ncl} clases (exactitud {tA.iloc[0]['test_acc'] * 100:.1f} %)")
     informe["A"] = tA
 
-    # --- B. Grupos de fermentacion
-    print("\nB) Grado de fermentacion (6 grupos)")
-    tB, (svmB, ypB), (yvB, _) = experimento(X, df["grupo"].values, "grupos", cols)
-    gr = [g for g in cl.GRUPOS_ORDEN if g in set(df["grupo"])]
-    fig_confusion(yvB, ypB, gr, S("fig4_confusion_grupos.png"),
-                  f"SVM RBF - grado de fermentacion (exactitud {tB.iloc[0]['test_acc'] * 100:.1f} %)")
-    informe["B"] = tB
+    # --- B. Grupos (solo si agrupan varias clases)
+    svmB = None
+    if 2 <= df["grupo"].nunique() < df["clase"].nunique():
+        ng = df["grupo"].nunique()
+        print(f"\nB) Grupos de calidad ({ng} grupos)")
+        tB, (svmB, ypB), (yvB, _) = experimento(X, df["grupo"].values, "grupos", cols)
+        gr = [g for g in cl.GRUPOS_ORDEN if g in set(df["grupo"])] + \
+             sorted(g for g in set(df["grupo"]) if g not in cl.GRUPOS_ORDEN)
+        fig_confusion(yvB, ypB, gr, S("fig4_confusion_grupos.png"),
+                      f"SVM RBF - {ng} grupos de calidad (exactitud {tB.iloc[0]['test_acc'] * 100:.1f} %)")
+        informe["B"] = tB
 
     # --- C. Estructura interna: compartimentado vs en placa
     d_est = df[df["estructura"].isin(["Compartimentado", "En placa"])]
@@ -372,34 +380,41 @@ def main():
                       f"SVM RBF - estructura interna (exactitud {tC.iloc[0]['test_acc'] * 100:.1f} %)")
         informe["C"] = tC
 
-    # --- D. Que aporta cada grupo de caracteristicas (SVM, 14 clases)
-    print("\nD) Aporte de cada grupo de caracteristicas (SVM, 14 clases)")
+    # --- D. Que aporta cada grupo de caracteristicas (SVM, clases originales)
+    print(f"\nD) Aporte de cada grupo de caracteristicas (SVM, {ncl} clases)")
     from sklearn.model_selection import StratifiedKFold, cross_val_score
     grupos_f = {
         "Solo forma": [c for c in cols if c.startswith("forma_")],
+        "Solo tamano (px)": [c for c in cols if c.startswith("tam_")],
         "Solo color RGB (curso)": [c for c in cols if c.startswith("rgb_")],
         "Solo color Lab + HSV": [c for c in cols if c.startswith(("lab_", "hsv_"))],
         "Solo textura": [c for c in cols if c.startswith(("tex_", "glcm_"))],
-        "Color + textura": [c for c in cols if not c.startswith("forma_")],
+        "Color + textura": [c for c in cols if c.startswith(("rgb_", "lab_", "hsv_", "tex_", "glcm_"))],
         "Todas": cols,
     }
     abl = []
     cv = StratifiedKFold(5, shuffle=True, random_state=2)
+    grupos_f = {k: v for k, v in grupos_f.items() if v}
     for nom, cc in grupos_f.items():
         s = cross_val_score(modelos()["SVM (RBF)"], df[cc].values, df["clase"].values, cv=cv, n_jobs=-1)
         abl.append({"conjunto": nom, "n_caract": len(cc), "cv_media": s.mean(), "cv_std": s.std()})
         print(f"  {nom:24s} ({len(cc):2d})  {s.mean():.3f} ± {s.std():.3f}")
     abl = pd.DataFrame(abl)
     fig_barras(abl["conjunto"], abl["cv_media"], abl["cv_std"], S("fig6_aporte_caracteristicas.png"),
-               "SVM 14 clases: exactitud segun el grupo de caracteristicas", "Exactitud, validacion cruzada 5-fold (%)")
+               f"SVM {df['clase'].nunique()} clases: exactitud segun el grupo de caracteristicas",
+               "Exactitud, validacion cruzada 5-fold (%)")
     informe["D"] = abl
 
     # --- Comparacion de modelos
-    fig_barras([f"{m} - 14 clases" for m in tA["modelo"]] + [f"{m} - grupos" for m in tB["modelo"]],
-               list(tA["test_acc"]) + list(tB["test_acc"]), None, S("fig7_modelos.png"),
-               "Comparacion de clasificadores (validacion 30 %)")
+    nc = df["clase"].nunique()
+    etq = [f"{m} - {nc} clases" for m in tA["modelo"]]
+    val = list(tA["test_acc"])
+    if "B" in informe:
+        etq += [f"{m} - grupos" for m in informe["B"]["modelo"]]
+        val += list(informe["B"]["test_acc"])
+    fig_barras(etq, val, None, S("fig7_modelos.png"), "Comparacion de clasificadores (validacion 30 %)")
 
-    # --- Errores de la SVM de 14 clases
+    # --- Errores de la SVM (clases originales)
     err = [(i, p) for i, (t, p) in enumerate(zip(yvA, ypA)) if t != p]
     if err:
         fe = df.iloc[[ivA[i] for i, _ in err[:14]]].copy()
@@ -410,16 +425,18 @@ def main():
     # --- Modelo final (todos los datos) para la webcam
     import joblib
     svmA.fit(X, df["clase"].values)
-    svmB.fit(X, df["grupo"].values)
+    if svmB is not None:
+        svmB.fit(X, df["grupo"].values)
     joblib.dump({"caracteristicas": cols, "modelo_clase": svmA.best_estimator_,
-                 "modelo_grupo": svmB.best_estimator_, "max_lado": args.max_lado},
+                 "modelo_grupo": svmB.best_estimator_ if svmB is not None else svmA.best_estimator_,
+                 "max_lado": args.max_lado, "con_tamano": args.con_tamano},
                 S("modelo_cacao.joblib"))
 
-    escribir_informe(df, informe, S("resultados.md"))
+    escribir_informe(df, informe, S("resultados.md"), args.nombre)
     print("\nResultados en", os.path.abspath(args.salida))
 
 
-def escribir_informe(df, inf, ruta):
+def escribir_informe(df, inf, ruta, nombre):
     def tabla(t):
         t = t.copy()
         for c in ("cv_media", "test_acc", "test_f1"):
@@ -429,14 +446,15 @@ def escribir_informe(df, inf, ruta):
             t["cv_std"] = (t["cv_std"] * 100).map("{:.1f}".format)
         return t.fillna("-").to_markdown(index=False)
 
-    L = ["# Resultados - clasificacion de cacao por prueba de corte", "",
+    L = [f"# Resultados - {nombre}", "",
          f"Imagenes procesadas: {len(df)}  |  clases: {df['clase'].nunique()}  |  "
-         f"caracteristicas: {len([c for c in df.columns if '_' in c and c.split('_')[0] in ('forma','rgb','lab','hsv','tex','glcm')])}",
+         f"caracteristicas: {len([c for c in df.columns if '_' in c and c.split('_')[0] in ('forma','rgb','lab','hsv','tex','glcm','tam')])}",
          "", "cv_media / cv_std: validacion cruzada 5-fold sobre el 70 % (en %). "
          "test_acc / test_f1: exactitud y F1-macro sobre el 30 % reservado (en %).", ""]
-    titulos = {"A": "A. 14 clases originales", "B": "B. Grado de fermentacion (6 grupos)",
+    nc, ng = df["clase"].nunique(), df["grupo"].nunique()
+    titulos = {"A": f"A. {nc} clases originales", "B": f"B. Grupos de calidad ({ng} grupos)",
                "C": "C. Estructura interna (compartimentado vs en placa)",
-               "D": "D. Aporte de cada grupo de caracteristicas (SVM, 14 clases)"}
+               "D": f"D. Aporte de cada grupo de caracteristicas (SVM, {nc} clases)"}
     for k, t in inf.items():
         L += [f"## {titulos[k]}", "", tabla(t), ""]
     with open(ruta, "w", encoding="utf-8") as f:
