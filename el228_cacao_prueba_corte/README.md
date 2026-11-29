@@ -32,6 +32,8 @@ el228_cacao_prueba_corte/
 
 ## Dataset usado: Cocoa Beans (Kaggle)
 Ya está en el repositorio, en `../data/raw/Cocoa Beans/`, así que no hay que descargar nada.
+- Página: https://www.kaggle.com/datasets/khawaritzmiabdallah/cocoa-beans-image-dataset
+- Cita: Adhitya, Y.; Prakosa, S.W.; Köppen, M.; Leu, J.-S. (2020). Feature Extraction for Cocoa Bean Digital Image Classification Prediction for Smart Farming Application. *Agronomy*, 10, 1642.
 - 614 imágenes de granos enteros vistos por fuera, un grano por imagen.
 - 6 clases: fermentado, no fermentado, mohoso, partido, fracción y entero.
 - Para el informe y la demo se agrupan en 4 categorías: entero (sano), bien fermentado, no fermentado y defectuoso.
