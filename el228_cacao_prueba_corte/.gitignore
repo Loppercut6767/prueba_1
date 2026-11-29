@@ -1,0 +1,7 @@
+# Dataset (se sube manualmente; no versionar)
+datos/*
+!datos/README.md
+
+# Python
+__pycache__/
+*.py[cod]

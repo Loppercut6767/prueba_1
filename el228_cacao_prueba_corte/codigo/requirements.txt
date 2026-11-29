@@ -1,0 +1,7 @@
+opencv-python
+scikit-learn
+scikit-image
+pandas
+matplotlib
+joblib
+tabulate
