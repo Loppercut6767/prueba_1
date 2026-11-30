@@ -36,23 +36,63 @@ REJILLA = "#dddddd"
 # --------------------------------------------------------------------------
 # 1. Lectura del dataset
 # --------------------------------------------------------------------------
+ARCHIVOS_COMPRIMIDOS = (".zip", ".tar", ".tar.gz", ".tgz", ".tar.bz2", ".tar.xz")
+
+
+def _descomprimir(archivo, destino):
+    import shutil
+    print("Descomprimiendo", os.path.basename(archivo))
+    try:
+        if zipfile.is_zipfile(archivo):
+            with zipfile.ZipFile(archivo) as z:
+                z.extractall(destino)
+        else:
+            shutil.unpack_archive(archivo, destino)
+    except Exception as e:
+        print(f"  No se pudo descomprimir ({e})")
+
+
 def preparar_carpeta(ruta):
-    if zipfile.is_zipfile(ruta):
+    """Descomprime el dataset (y los comprimidos que traiga dentro, en varios niveles)."""
+    if os.path.isfile(ruta):
         destino = os.path.splitext(ruta)[0] + "_extraido"
         if not os.path.isdir(destino):
-            print("Descomprimiendo", ruta)
-            with zipfile.ZipFile(ruta) as z:
-                z.extractall(destino)
-        # zips anidados (Mendeley suele empaquetar cada sub-dataset en su propio zip)
-        for raiz, _, archivos in os.walk(destino):
+            _descomprimir(ruta, destino)
+        ruta = destino
+    for _ in range(3):   # zips dentro de zips dentro de zips
+        nuevos = 0
+        for raiz, _, archivos in os.walk(ruta):
             for a in archivos:
                 p = os.path.join(raiz, a)
-                if a.lower().endswith(".zip") and not os.path.isdir(p[:-4]):
-                    print("Descomprimiendo", a)
-                    with zipfile.ZipFile(p) as z:
-                        z.extractall(p[:-4])
-        return destino
+                al = a.lower()
+                ext = next((e for e in ARCHIVOS_COMPRIMIDOS if al.endswith(e)), None)
+                if ext and not os.path.isdir(p[:-len(ext)]):
+                    _descomprimir(p, p[:-len(ext)])
+                    nuevos += 1
+                elif al.endswith((".rar", ".7z")):
+                    print(f"  Aviso: {a} es {al.rsplit('.', 1)[-1].upper()}; descomprimelo a mano "
+                          f"(7-Zip) en esta misma carpeta y vuelve a ejecutar.")
+        if not nuevos:
+            break
     return ruta
+
+
+def inventario(raiz):
+    """Si no hay imagenes, muestra que tipos de archivo hay para saber como leerlos."""
+    from collections import Counter
+    c, ejemplos = Counter(), []
+    for r, _, archivos in os.walk(raiz):
+        for a in archivos:
+            ext = os.path.splitext(a)[1].lower() or "(sin extension)"
+            c[ext] += 1
+            if len(ejemplos) < 15:
+                ejemplos.append(os.path.relpath(os.path.join(r, a), raiz))
+    print("\nTipos de archivo encontrados:")
+    for ext, n in c.most_common(15):
+        print(f"  {ext:16s} {n}")
+    print("Ejemplos:")
+    for e in ejemplos:
+        print("  ", e)
 
 
 def listar_imagenes(raiz, subset=None):
@@ -65,7 +105,8 @@ def listar_imagenes(raiz, subset=None):
             if a.lower().endswith(EXT) and not a.startswith("._"):
                 por_padre[r].append(os.path.join(r, a))
     if not por_padre:
-        sys.exit(f"No se encontraron imagenes en {raiz}")
+        inventario(raiz)
+        sys.exit(f"\nNo se encontraron imagenes en {raiz}. Copia estas lineas y envialas.")
 
     # Agrupa carpetas de clase por su carpeta abuela (= sub-dataset)
     subdatasets = defaultdict(dict)
