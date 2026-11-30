@@ -13,6 +13,7 @@ Temas del curso aplicados:
   - Geometria / centro de masa -> excentricidad, circularidad, solidez, relacion de aspecto
 """
 
+import os
 import re
 
 import cv2
@@ -95,6 +96,39 @@ def interpretar_clase(nombre):
 
     nombre_es = f"{est} {color}" if est else color.capitalize()
     return nombre_es, grupo, est
+
+
+# --------------------------------------------------------------------------
+# Lectura y escritura de imagenes
+# cv2.imread/imwrite fallan en Windows si la ruta tiene tildes, enes u otros
+# caracteres no ASCII; por eso se leen los bytes con numpy y se decodifican.
+# --------------------------------------------------------------------------
+def leer_imagen(ruta):
+    try:
+        datos = np.fromfile(ruta, dtype=np.uint8)
+    except OSError:
+        return None
+    if datos.size == 0:
+        return None
+    img = cv2.imdecode(datos, cv2.IMREAD_UNCHANGED)
+    if img is None:
+        return None
+    if img.dtype != np.uint8:                      # p. ej. TIFF de 16 bits
+        img = cv2.normalize(img, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
+    if img.ndim == 2:
+        img = cv2.cvtColor(img, cv2.COLOR_GRAY2BGR)
+    elif img.shape[2] == 4:                        # PNG con transparencia: fondo blanco
+        alfa = img[:, :, 3:4].astype(np.float32) / 255
+        img = (img[:, :, :3] * alfa + 255 * (1 - alfa)).astype(np.uint8)
+    return img
+
+
+def guardar_imagen(ruta, img):
+    ext = os.path.splitext(ruta)[1] or ".png"
+    ok, buf = cv2.imencode(ext, img)
+    if ok:
+        buf.tofile(ruta)
+    return ok
 
 
 # --------------------------------------------------------------------------

@@ -146,7 +146,7 @@ def listar_imagenes(raiz, subset=None):
 # 2. Extraccion de caracteristicas (en paralelo)
 # --------------------------------------------------------------------------
 def procesar_imagen(ruta, max_lado, con_tamano=False):
-    img = cv2.imread(ruta)
+    img = cl.leer_imagen(ruta)
     if img is None:
         return None
     img = cl.reducir(img, max_lado)
@@ -172,7 +172,13 @@ def extraer_todo(df, max_lado, cache, n_jobs, con_tamano=False):
         delayed(procesar_imagen)(r, max_lado, con_tamano) for r in df["ruta"])
     ok = [i for i, r in enumerate(res) if r is not None]
     if len(ok) < len(df):
-        print(f"  Aviso: {len(df) - len(ok)} imagenes no se pudieron segmentar")
+        print(f"  Aviso: {len(df) - len(ok)} imagenes no se pudieron leer o segmentar")
+    if not ok:
+        ej = df["ruta"].iloc[0]
+        img = cl.leer_imagen(ej)
+        sys.exit(f"Ninguna imagen se pudo procesar. Ejemplo: {ej}\n"
+                 f"  lectura: {'OK ' + str(img.shape) if img is not None else 'FALLA'}\n"
+                 "Copia estas lineas y envialas.")
     feats = pd.DataFrame([res[i] for i in ok])
     out = pd.concat([df.iloc[ok].reset_index(drop=True), feats], axis=1)
     out["version"] = cl.VERSION + ("+tam" if con_tamano else "")
@@ -316,7 +322,7 @@ def fig_mosaico(df, ruta, max_lado, titulo, filas_df=None, etiqueta=None):
     for ax in axs:
         ax.axis("off")
     for ax, (_, r) in zip(axs, filas_df.iterrows()):
-        img = cl.reducir(cv2.imread(r["ruta"]), max_lado)
+        img = cl.reducir(cl.leer_imagen(r["ruta"]), max_lado)
         m = cl.segmentar_un_grano(img)
         vis = img.copy()
         if m is not None:

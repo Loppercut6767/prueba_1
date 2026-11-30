@@ -148,11 +148,11 @@ def main():
     paquete = joblib.load(args.modelo)
 
     if args.imagen:
-        img = cv2.imread(args.imagen)
+        img = cl.leer_imagen(args.imagen)
         res, _ = analizar(img, paquete, args)
         vista = dibujar(img, res, args)
         salida = os.path.splitext(args.imagen)[0] + "_resultado.png"
-        cv2.imwrite(salida, vista)
+        cl.guardar_imagen(salida, vista)
         print(Counter(r["grupo"] for r in res), "->", salida)
         if not args.sin_ventana:
             cv2.imshow("cacao", vista)
@@ -188,7 +188,7 @@ def main():
                 cv2.destroyWindow("binaria")
         elif t == ord("s"):
             n = f"lote_{int(time.time())}.png"
-            cv2.imwrite(n, vista)
+            cl.guardar_imagen(n, vista)
             print("Guardado", n)
     cap.release()
     cv2.destroyAllWindows()
