@@ -26,7 +26,7 @@ cv_media / cv_std: validacion cruzada 5-fold sobre el 70 % (en %). test_acc / te
 |:-----------------------|-----------:|-----------:|---------:|
 | Solo forma             |          5 |       45.4 |      3.6 |
 | Solo tamano (px)       |          3 |       48.1 |      4   |
-| Solo color RGB (curso) |          6 |       61.1 |      3.6 |
+| Solo color RGB |          6 |       61.1 |      3.6 |
 | Solo color Lab + HSV   |         18 |       68.7 |      2.4 |
 | Solo textura           |          9 |       54.4 |      5.4 |
 | Color + textura        |         33 |       73.3 |      4   |
