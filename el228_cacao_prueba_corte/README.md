@@ -65,6 +65,8 @@ cd el228_cacao_prueba_corte
 pip install -r codigo/requirements.txt
 python codigo/entrenar_cacao.py --datos "../data/raw/Cocoa Beans" --salida resultados
 python codigo/demo_webcam.py --modelo resultados/modelo_cacao.joblib
+# Análisis adicional a partir de caracteristicas.csv (no vuelve a procesar imágenes):
+python codigo/analisis_extra.py --csv resultados_corte/caracteristicas.csv --salida resultados_corte/analisis --nombre "Prueba de corte"
 # Opcional, si se consigue el de Mendeley:
 # python codigo/entrenar_cacao.py --datos datos/<archivo>.zip --salida resultados_corte
 ```

@@ -1,0 +1,15 @@
+clase,precision,recall,f1,n_validacion
+En placa pizarroso,96.6,93.3,94.9,30
+Compartimentado pizarroso,87.5,93.3,90.3,30
+Aplanado,86.7,86.7,86.7,30
+Mohoso,88.9,80.0,84.2,30
+Compartimentado violeta,80.0,80.0,80.0,30
+Aglutinado,72.2,86.7,78.8,30
+En placa blanco,75.9,73.3,74.6,30
+Compartimentado pardo,71.9,76.7,74.2,30
+Compartimentado blanco,65.8,83.3,73.5,30
+Quebradizo,74.1,66.7,70.2,30
+En placa violeta,76.0,63.3,69.1,30
+Compartimentado parcialmente violeta,48.7,63.3,55.1,30
+En placa pardo,68.8,36.7,47.8,30
+En placa parcialmente violeta,36.7,36.7,36.7,30

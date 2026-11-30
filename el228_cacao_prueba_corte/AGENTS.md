@@ -15,6 +15,7 @@ python codigo/entrenar_cacao.py --datos datos/<archivo>.zip --salida resultados 
 python codigo/entrenar_cacao.py --datos datos/<archivo>.zip --subset "<texto>"     # elegir sub-dataset
 python codigo/demo_webcam.py --modelo resultados/modelo_cacao.joblib                # demo en vivo
 python codigo/demo_webcam.py --modelo resultados/modelo_cacao.joblib --imagen foto.jpg --sin-ventana
+python codigo/analisis_extra.py --csv resultados_corte/caracteristicas.csv --salida resultados_corte/analisis   # curva de aprendizaje, C×gamma, LDA, importancia, ANOVA
 ```
 
 ## Dataset
