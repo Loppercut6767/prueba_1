@@ -45,8 +45,16 @@ Ya está en el repositorio, en `../data/raw/Cocoa Beans/`, así que no hay que d
 | 6 clases | 75.1 % |
 | 4 grupos de calidad | 82.2 % (los defectuosos se reconocen en un 97 %) |
 
-## Alternativa: prueba de corte (Mendeley)
-El código también funciona con el dataset de prueba de corte. No se usó porque no se pudo descargar.
+**Resultados con el dataset de prueba de corte** (Mendeley, versión *Enquadrado e Centralizado - Versão 1 - Método A*, 1400 imágenes). Están en `resultados_corte/`:
+
+| Tarea | SVM RBF (validación 30 %) |
+|---|---|
+| 14 clases | 73.6 % |
+| 6 grupos de fermentación | 83.6 % |
+| Compartimentado vs. en placa | 88.0 % |
+
+## Dataset de prueba de corte (Mendeley)
+Se descarga desde la página y trae 6 archivos `.rar`. Hay que descomprimir uno solo (por ejemplo, `framed_and_centralized_-_version_1_-_method_a.rar`) en `corte_v1/` y ejecutar `python codigo/entrenar_cacao.py --datos corte_v1 --salida resultados_corte`.
 - Referencia: Santos, F. A., Palmeira, E. S., & Jesus, G. J. (2019). *An image dataset of cut-test-classified cocoa beans*. Data in Brief, 24, 103916.
 - Descarga: https://data.mendeley.com/datasets/pcx7mj68yn (licencia CC BY 4.0).
 - Contenido: 14 clases con 100 imágenes cada una.
