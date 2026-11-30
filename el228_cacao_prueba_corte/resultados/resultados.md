@@ -25,7 +25,7 @@ cv_media / cv_std: validacion cruzada 5-fold sobre el 70 % (en %). test_acc / te
 | conjunto               |   n_caract |   cv_media |   cv_std |
 |:-----------------------|-----------:|-----------:|---------:|
 | Solo forma             |          5 |       45.4 |      3.6 |
-| Solo color RGB (curso) |          6 |       61.1 |      3.6 |
+| Solo color RGB |          6 |       61.1 |      3.6 |
 | Solo color Lab + HSV   |         18 |       68.7 |      2.4 |
 | Solo textura           |          9 |       54.4 |      5.4 |
 | Color + textura        |         33 |       73.3 |      4   |
@@ -51,7 +51,7 @@ cv_media / cv_std: validacion cruzada 5-fold sobre el 70 % (en %). test_acc / te
 **Agrupando en 4 categorías** (entero, bien fermentado, no fermentado, defectuoso), la exactitud sube a 82.2 %. Los defectuosos (mohoso, partido y fracción) se reconocen en un 97 % (`fig4`).
 
 **Aporte de cada grupo de características** (`fig6`):
-- El color es lo que más aporta. CIELab/HSV llega a 68.7 %, frente a 61.1 % con solo las medias y varianzas RGB del curso.
+- El color es lo que más aporta. CIELab/HSV llega a 68.7 %, frente a 61.1 % con solo las medias y varianzas RGB.
 - La textura añade unos 5 puntos.
 - La forma sola es débil (45.4 %). Lo esperable, porque casi todos los granos son ovalados.
 

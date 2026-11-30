@@ -433,7 +433,7 @@ def main():
     grupos_f = {
         "Solo forma": [c for c in cols if c.startswith("forma_")],
         "Solo tamano (px)": [c for c in cols if c.startswith("tam_")],
-        "Solo color RGB (curso)": [c for c in cols if c.startswith("rgb_")],
+        "Solo color RGB": [c for c in cols if c.startswith("rgb_")],
         "Solo color Lab + HSV": [c for c in cols if c.startswith(("lab_", "hsv_"))],
         "Solo textura": [c for c in cols if c.startswith(("tex_", "glcm_"))],
         "Color + textura": [c for c in cols if c.startswith(("rgb_", "lab_", "hsv_", "tex_", "glcm_"))],

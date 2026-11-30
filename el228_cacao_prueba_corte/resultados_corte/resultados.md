@@ -34,7 +34,7 @@ Exactitud media en validación cruzada de 5 particiones.
 | Conjunto | N.º de características | Exactitud |
 |---|---|---|
 | Solo forma | 5 | 19.1 ± 2.2 |
-| Solo color RGB (curso) | 6 | 59.6 ± 3.2 |
+| Solo color RGB | 6 | 59.6 ± 3.2 |
 | Solo color Lab + HSV | 18 | 68.1 ± 1.1 |
 | Solo textura | 9 | 49.2 ± 2.3 |
 | Color + textura | 33 | 73.9 ± 1.0 |

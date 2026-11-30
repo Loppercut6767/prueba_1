@@ -73,5 +73,5 @@ Pendiente final: 5.2 puntos por cada 100 granos adicionales.
 Las 8 con mayor F: lab_acromatico, lab_medb, lab_croma, lab_meda, hsv_medS, lab_tono3, forma_solidez, forma_circularidad.
 Maximo: 76.7 %. Con 25 caracteristicas se queda a 1 punto o menos de ese maximo.
 
-## Caracteristicas del curso (trainClassifierSVM.m)
-- Con las 8 caracteristicas del curso (sin el area, que este modelo no guarda): CV = 66.4 % ± 3.7, frente a 76.7 % con las 38.
+## Conjunto basico de 8 caracteristicas (excentricidad, circularidad, medias y varianzas RGB)
+- Con las 8 caracteristicas basicas (sin el area, que este modelo no guarda): CV = 66.4 % ± 3.7, frente a 76.7 % con las 38.

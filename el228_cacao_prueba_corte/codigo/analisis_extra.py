@@ -285,8 +285,8 @@ def escribir(R, args, cols, nc, ruta):
     L += [f"| {k} | {a:.1f} ± {s:.1f} |" for k, a, s in R["anova"]]
     L += ["", f"Las 8 con mayor F: {', '.join(R['anova_top'])}.",
           f"Maximo: {R['anova_max']:.1f} %. Con {R['k_casi_igual']} caracteristicas se queda a 1 punto o menos de ese maximo.", "",
-          "## Caracteristicas del curso (trainClassifierSVM.m)",
-          f"- Con las {n_c} caracteristicas del curso{'' if con_area else ' (sin el area, que este modelo no guarda)'}: "
+          "## Conjunto basico de 8 caracteristicas (excentricidad, circularidad, medias y varianzas RGB)",
+          f"- Con las {n_c} caracteristicas basicas{'' if con_area else ' (sin el area, que este modelo no guarda)'}: "
           f"CV = {a_c:.1f} % ± {s_c:.1f}, frente a {R['mejor_cv']:.1f} % con las {len(cols)}."]
     with open(ruta, "w", encoding="utf-8") as f:
         f.write("\n".join(L))
